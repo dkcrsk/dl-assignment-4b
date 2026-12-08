@@ -23,51 +23,12 @@ report/
 
 ```bash
 git clone <repo-url> && cd dl-assignment-4b
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
-pip install torch                                       # pick the CPU/CUDA build from pytorch.org
+python -m venv .venv && source .venv/bin/activate      
+pip install torch                                       
 pip install -r requirements.txt
 ```
 
-`torch_scatter` is optional. Recent PyG versions no longer install it automatically, so
-`models.py` falls back to PyTorch's built-in `scatter_reduce` (same result). If you want
-to use `torch_scatter` exactly as the assignment says, install the wheel matching your
-torch/CUDA version from https://data.pyg.org/whl/.
 
 Datasets are downloaded automatically into `data/` on the first run (git-ignored).
 
-## Running
 
-```bash
-python scripts/part1_cora.py                    # ~seconds on CPU
-python scripts/part1_cora.py --lr 0.005         # Q9 asks you to tune the learning rate
-python scripts/part2_proteins.py --epochs 200   # quick smoke test
-python scripts/part2_proteins.py                # full 5,000-epoch run (use a GPU / Colab if slow)
-```
-
-Each script prints its output under `== Qx ==` headers, so you can paste
-numbers straight into the report.
-
-## Things to know before you start
-
-- **There are two "question 16"s in the PDF.** The first one (GraphClassifier) is Q15 in the
-  grading key; the second (training loop) is Q16. The code and checklist use 15/16.
-- **Cora's `edge_index` stores both directions** (i,j) and (j,i), so `data.num_edges` = 10,556
-  is twice the number of undirected edges. That is why `build_adjacency` does *not* add `A.T`.
-- **Q12 was changed on 8 Dec** (fixed a reference to a non-existent tensor). Our split uses
-  `torch.randperm` with seed 0, as in the updated text.
-- Sparse torch tensors can't be sliced with `A[:5, :5]`; Q6 uses `index_select` + `to_dense()`.
-- In Q16 the note says "argmax along the time dimension". This is a typo for the class dimension
-  and only matters if you use 2 output nodes. We use a single logit + `BCEWithLogitsLoss`.
-
-## Git workflow (keep it simple)
-
-1. `git pull` before you start working.
-2. Work on a branch named after your part: `git checkout -b part1-cora`.
-3. Commit small, with messages that name the question: `git commit -m "Q9: tune lr, add plot"`.
-4. Push and open a PR; one groupmate glances at it, then merge into `main`.
-5. Don't commit `data/`, virtualenvs or notebook checkpoints (already in `.gitignore`).
-
-## Submission
-
-- Report PDF using the course template, answering each question directly.
-- Code zip: `git archive -o code.zip HEAD` (zips exactly what is committed, no data/ or venv).
