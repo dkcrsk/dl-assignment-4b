@@ -1,0 +1,6 @@
+# Install torch first, following pytorch.org for your OS / CUDA version.
+torch_geometric>=2.4
+scipy>=1.10
+numpy
+matplotlib
+# Optional (see README): torch_scatter
