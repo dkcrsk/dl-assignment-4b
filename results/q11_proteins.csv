@@ -1,0 +1,13 @@
+item,value
+num_graphs,1113
+num_classes,2
+node_features,4
+protein0_nodes,42
+protein0_edge_index_columns,162
+protein0_undirected_edges,81
+protein0_label,0
+label0_count,663
+label1_count,450
+nodes_mean,39.1
+nodes_min,4
+nodes_max,620
