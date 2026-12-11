@@ -1,0 +1,6 @@
+split,nodes,frac_of_all_nodes,frac_of_split_labels
+train,140,0.0517,0.0854
+val,500,0.1846,0.3049
+test,1000,0.3693,0.6098
+no_split,1068,0.3944,
+all,2708,1.0000,
