@@ -50,7 +50,7 @@ for r in rows:
 curves = list(csv.DictReader(open("results/q9_cora_curves.csv")))
 style = {"plain": ("#257de0", "no regularization"),
          "dropout_wd": ("#f47230", "dropout 0.5 + weight decay")}
-fig, axes = plt.subplots(1, 2, figsize=(9, 3.3))
+fig, axes = plt.subplots(1, 2, figsize=(6.3, 2.5))
 for variant, (color, label) in style.items():
     if variant not in chosen:
         continue
@@ -68,18 +68,18 @@ for variant, (color, label) in style.items():
         avg = [mean(v) for v in zip(*per_seed)]
         ax.plot(range(1, len(avg) + 1), avg, color=color, lw=2,
                 label="%s (lr %g)" % (label, lr))
-axes[0].set_title("Training loss", fontsize=10, loc="left")
-axes[1].set_title("Validation accuracy", fontsize=10, loc="left")
+axes[0].set_title("Training loss", fontsize=9, loc="left")
+axes[1].set_title("Validation accuracy", fontsize=9, loc="left")
 axes[1].axhline(0.75, color="#999999", lw=1, ls="--")
 axes[1].text(2, 0.76, "0.75", color="#666666", fontsize=8, ha="left", va="bottom")
 axes[1].set_ylim(0, 0.85)
 for ax in axes:
-    ax.set_xlabel("Epoch")
+    ax.set_xlabel("Epoch", fontsize=8)
     ax.set_xlim(0, 100)
     ax.grid(color="#e5e5e5", lw=0.6)
     ax.spines[["top", "right"]].set_visible(False)
-    ax.tick_params(colors="#666666", labelsize=8)
-axes[1].legend(frameon=False, fontsize=8, loc="lower right")
+    ax.tick_params(colors="#666666", labelsize=7)
+axes[1].legend(frameon=False, fontsize=7, loc="lower right")
 fig.tight_layout()
 fig.savefig("figures/q9_cora_curves.pdf")
 fig.savefig("figures/q9_cora_curves.png", dpi=150)
