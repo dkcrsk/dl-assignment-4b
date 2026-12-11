@@ -1,0 +1,8 @@
+item,value
+same_label_edge_frac,0.8100
+val_within_1_hops_of_train,0.1960
+test_within_1_hops_of_train,0.2110
+all_within_1_hops_of_train,0.2378
+val_within_2_hops_of_train,0.5920
+test_within_2_hops_of_train,0.6180
+all_within_2_hops_of_train,0.6145

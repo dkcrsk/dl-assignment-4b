@@ -1,0 +1,2 @@
+in_features,out_features,z_rows,z_cols,w_min,w_max
+1433,16,2708,16,-0.0647,0.0647
