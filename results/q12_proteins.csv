@@ -1,0 +1,4 @@
+split,graphs,label1_frac,first_index
+train,890,0.4079,158
+valid,111,0.3784,286
+test,112,0.4018,88
