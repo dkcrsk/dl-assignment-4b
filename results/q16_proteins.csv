@@ -1,0 +1,4 @@
+variant,seed,epochs,hidden,lr,dropout,weight_decay,final_train_loss,final_train_acc,final_val,final_test,best_val,best_epoch,test_at_best_val,seconds
+plain,0,5000,32,0.001,0,0,0.427073,0.8067,0.8468,0.7143,0.8559,4469,0.7143,116.9
+plain,1,5000,32,0.001,0,0,0.424716,0.8146,0.8198,0.7232,0.8288,948,0.7411,114.5
+plain,2,5000,32,0.001,0,0,0.462608,0.7820,0.8288,0.7321,0.8559,3518,0.7321,109.5
