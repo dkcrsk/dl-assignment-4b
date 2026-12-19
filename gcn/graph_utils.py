@@ -54,6 +54,13 @@ def cora_a_hat(data):
     return to_torch_sparse(normalize_adjacency(A))
 
 
-# Q13 (groupmate): get_a_norm(graph) -> scipy.sparse A_hat of one graph.
-# It can reuse adjacency_and_degree(graph.edge_index.numpy(), graph.num_nodes)
-# and normalize_adjacency(A).
+def get_a_norm(graph):
+    """Q13: normalized adjacency A_hat of one graph (e.g. train_dataset[0]).
+
+    Reuses Q3 (adjacency) and Q5 (normalization). Returns a scipy.sparse COO
+    float32 matrix of shape (num_nodes, num_nodes). num_nodes is passed
+    explicitly so that isolated nodes (no edges) still get a row: their
+    A_hat row is just the self-loop with value 1.
+    """
+    A, _ = adjacency_and_degree(graph.edge_index.cpu().numpy(), graph.num_nodes)
+    return normalize_adjacency(A)
