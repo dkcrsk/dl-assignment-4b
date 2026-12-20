@@ -1,0 +1,91 @@
+\subsection{Question 13}
+\label{app:q13}
+
+\noindent Our tests (\texttt{experiments/q13\_test.py}) check that \texttt{get\_a\_norm}:
+\begin{itemize}
+  \item matches a dense computation of $\tilde D^{-1/2}(A+I)\tilde D^{-1/2}$;
+  \item is symmetric, with largest eigenvalue 1;
+  \item has one non-zero per \texttt{edge\_index} column plus one per node;
+  \item is correct on the 4-node example graph of the assignment, and gives an isolated node a row with only its self-loop (value 1).
+\end{itemize}
+
+\subsection{Question 14}
+\label{app:q14}
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{l r r r r}
+    \hline
+    Split & Graphs & Nodes $N$ & Non-zeros in $\hat A_B$ ($N \times N$) & Fraction label 1 \\
+    \hline
+    train & 890 & 34240 & 161816 & 0.408 \\
+    valid & 111 &  4603 &  21593 & 0.378 \\
+    test  & 112 &  4628 &  22150 & 0.402 \\
+    \hline
+  \end{tabular}
+  \caption{The block-diagonal batches of the three splits.}
+\end{table}
+
+\noindent Only 0.014\% of the entries of the training $\hat A_B$ are non-zero. One sparse product therefore propagates features within all 890 graphs at once, and never across graphs. Our tests (\texttt{experiments/q14\_test.py}) check that every diagonal block of $\hat A_B$ equals the $\hat A$ of that graph alone, and that every entry outside the blocks is zero.
+
+\subsection{Question 15}
+\label{app:q15}
+
+\noindent With hidden size 32, the classifier has $4\cdot32 + 32\cdot32 + 33 = 1185$ parameters. If \texttt{torch\_scatter} is not installed, our code computes the same max pooling with PyTorch's \texttt{scatter\_reduce(..., reduce='amax')}. Our tests (\texttt{experiments/q15\_test.py}) check that:
+\begin{itemize}
+  \item for 5 proteins, one batched forward pass gives the same logits as running each protein on its own;
+  \item the pooled vectors equal a per-graph maximum computed by hand;
+  \item the output is 1D, also for a single graph;
+  \item every parameter receives a gradient.
+\end{itemize}
+
+\subsection{Question 16}
+\label{app:q16}
+
+\noindent\textbf{Results per seed.} The split from question 12 is fixed; only the weight initialisation changes between seeds. One run takes about 2 minutes on a CPU.
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{l c c c c}
+    \hline
+    Seed & Final val & Final test & Best val (epoch) & Test at best-val epoch \\
+    \hline
+    0 & 0.847 & 0.714 & 0.856 (4469) & 0.714 \\
+    1 & 0.820 & 0.723 & 0.829 (948)  & 0.741 \\
+    2 & 0.829 & 0.732 & 0.856 (3518) & 0.732 \\
+    \hline
+    mean $\pm$ std & $0.832 \pm 0.014$ & $0.723 \pm 0.009$ & $0.847 \pm 0.016$ & $0.729 \pm 0.014$ \\
+    \hline
+  \end{tabular}
+  \caption{PROTEINS accuracy with the assignment's setting.}
+\end{table}
+
+\noindent Choosing the checkpoint with the best validation accuracy gives almost the same test accuracy as the final model (72.9\% vs.\ 72.3\%). Validation loss is lowest near the end of training for seeds 0 and 2; for seed 1 it rises only slightly after epoch $\sim$2600 (from 0.400 to 0.407).
+
+\noindent\textbf{Trying to beat the baseline.} We changed one setting at a time and kept the same 3 seeds and 5000 epochs.
+
+\begin{table}[H]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{l c c c c c}
+    \hline
+    Variant & Train acc & Train loss & Final val & Final test & Test @ best val \\
+    \hline
+    assignment ($10^{-3}$, $h{=}32$) & 0.801 & 0.438 & $0.832 \pm 0.014$ & $0.723 \pm 0.009$ & $0.729 \pm 0.014$ \\
+    lr $10^{-2}$ & 0.827 & 0.383 & $0.811 \pm 0.016$ & $0.741 \pm 0.018$ & $0.738 \pm 0.014$ \\
+    $h{=}64$ (4417 params) & 0.841 & 0.381 & $0.799 \pm 0.023$ & $0.717 \pm 0.026$ & $0.735 \pm 0.014$ \\
+    \hline
+  \end{tabular}
+  \caption{Variants (mean over 3 seeds, $\pm$ std).}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{q16_variants.pdf}
+  \caption{Training loss and validation accuracy of the three variants (mean over 3 seeds; band = min--max).}
+\end{figure}
+
+\noindent Both changes fit the training data better: the training loss reaches 0.38 instead of 0.44, and training accuracy 0.83--0.84. Validation accuracy also peaks after about 500 epochs instead of several thousand. After the peak, though, validation accuracy slowly declines to about 0.80 while the training loss keeps falling. This is mild overfitting, most visible for $h{=}64$. On the test set the differences are within noise.
+
+\noindent The limits seem to be the small dataset, the unnormalised node features and the simple architecture, not how well the model fits the training data. Next we would standardise the continuous node feature, add dropout or weight decay with early stopping, try more layers or combined mean/max/sum pooling, and evaluate with 10-fold cross-validation.

@@ -2,3 +2,14 @@ data/
 __pycache__/
 .ipynb_checkpoints/
 .venv/
+# LaTeX build files
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.log
+report/*.out
+report/*.toc
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
+report/main.pdf
