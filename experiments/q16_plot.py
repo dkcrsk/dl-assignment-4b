@@ -24,11 +24,22 @@ args = parser.parse_args()
 df = pd.read_csv("results/q16_proteins_curves.csv")
 variants = args.variants or list(dict.fromkeys(df["variant"]))
 
-fig, (ax_loss, ax_acc) = plt.subplots(1, 2, figsize=(10, 3.6))
+# readable legend labels; unknown variants keep their own name
+LABELS = {
+    "plain": "assignment: lr 1e-3, hidden 32",
+    "lr1e-2": "lr 1e-2, hidden 32",
+    "h64": "lr 1e-3, hidden 64",
+    "std": "standardized feature, lr 1e-3, hidden 32",
+}
+
+# drawn at about the text width of the report, so fonts print near 8pt
+plt.rcParams.update({"font.size": 8, "axes.titlesize": 9})
+fig, (ax_loss, ax_acc) = plt.subplots(1, 2, figsize=(5.8, 2.4))
 for v in variants:
     g = df[df["variant"] == v].groupby("epoch")
     n_seeds = df[df["variant"] == v]["seed"].nunique()
-    label = "%s (%d seed%s)" % (v, n_seeds, "" if n_seeds == 1 else "s")
+    label = "%s (%d seed%s)" % (LABELS.get(v, v), n_seeds,
+                                "" if n_seeds == 1 else "s")
     for ax, col in [(ax_loss, "train_loss"), (ax_acc, "val_acc")]:
         stats = g[col].agg(["mean", "min", "max"])
         line, = ax.plot(stats.index, stats["mean"], lw=1, label=label)
@@ -43,8 +54,13 @@ ax_acc.set(xlabel="epoch", ylabel="validation accuracy",
 ax_acc.axhline(0.7, color="grey", ls="--", lw=0.8)
 for ax in (ax_loss, ax_acc):
     ax.grid(alpha=0.3)
-ax_acc.legend(fontsize=8, loc="lower right")
-fig.tight_layout()
+# legend below both panels, so it never covers the curves
+handles, labels = ax_acc.get_legend_handles_labels()
+ncol = 1 if len(labels) == 1 else 2
+fig.legend(handles, labels, loc="lower center", ncol=ncol, fontsize=7,
+           frameon=False)
+rows = (len(labels) + ncol - 1) // ncol
+fig.tight_layout(rect=(0, 0.02 + 0.055 * rows, 1, 1))
 
 os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
 for ext in ("png", "pdf"):

@@ -19,7 +19,8 @@ def prepare_graphs_batch(dataset):
         n = graph.num_nodes
         adj_matrices.append(get_a_norm(graph))      # Q13
         feature_matrices.append(graph.x)
-        batch_indices.append(torch.full((n,), i, dtype=torch.long))
+        batch_indices.append(
+            torch.full((n,), i, dtype=torch.long))
         labels.append(graph.y.float())
     A_B = sp.block_diag(adj_matrices, format='coo')
     A_B = to_torch_sparse(A_B)                      # Q6
@@ -47,9 +48,9 @@ class GraphClassifier(nn.Module):
         return self.linear(pooled).squeeze(-1)        # (B,)
 \end{minted}
 
-\noindent We use one output unit with \texttt{BCEWithLogitsLoss}. \texttt{squeeze(-1)} keeps the output 1D even for a batch of a single graph. We checked that a batched forward pass gives the same logits as running each graph on its own (see Appendix~\ref{app:q15}).
+\noindent The ReLU on the GCN output is deliberate. Our \texttt{GCN} from question 8 has no activation after its second layer, so that it can return logits for question 9. Here we follow the architecture the assignment gives (GCN $\rightarrow$ ReLU $\rightarrow$ max $\rightarrow$ Linear), so the node embeddings pass through a non-linearity before pooling. We use one output unit with \texttt{BCEWithLogitsLoss}, and \texttt{squeeze(-1)} keeps the output 1D even for a batch of a single graph. A batched forward pass gives the same logits as running each graph on its own (see Appendix~\ref{app:q15}).
 
-\paragraph{question 16}
+\paragraph{question 16} We use the settings that the assignment prescribes for this question: hidden size 32, Adam with learning rate $10^{-3}$, \texttt{BCEWithLogitsLoss} and 5000 epochs. We did not tune anything on the validation set, and we report the model after the last epoch.
 
 \begin{minted}[fontsize=\small]{python}
 model = GraphClassifier(4, 32, 1)
@@ -59,25 +60,29 @@ A_tr, X_tr, b_tr, y_tr = prepare_graphs_batch(train_dataset)
 A_va, X_va, b_va, y_va = prepare_graphs_batch(valid_dataset)
 
 for epoch in range(5000):
-    model.train()                    # one step on all 890 graphs
+    model.train()          # one step on all 890 graphs
     loss = loss_fn(model(X_tr, A_tr, b_tr), y_tr)
     opt.zero_grad(); loss.backward(); opt.step()
 
-    model.eval()
-    with torch.no_grad():            # logit > 0 <=> sigmoid > 0.5
-        pred = (model(X_va, A_va, b_va) > 0).float()
-        val_acc = (pred == y_va).float().mean()
+    model.eval()           # logit > 0 <=> sigmoid > 0.5
+    with torch.no_grad():
+        out = model(X_va, A_va, b_va)
+        val_acc = ((out > 0).float() == y_va).float().mean()
 \end{minted}
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{q16_proteins_curves.pdf}
-  \caption{Training loss and validation accuracy (mean over 3 seeds; band = min--max). Dashed line: 70\%.}
+  \caption{Training loss and validation accuracy with the assignment's settings (mean over 3 seeds; band = min--max). Dashed line: 70\%. The other configurations we tried are compared in Appendix~\ref{app:q16}.}
   \label{fig:q16}
 \end{figure}
 
-\noindent Over 3 seeds, the final model reaches a \textbf{test accuracy of $72.3\% \pm 0.9\%$} and a validation accuracy of $83.2\% \pm 1.4\%$. Per-seed results are in Appendix~\ref{app:q16}.
+\noindent Over 3 seeds, the final model reaches a \textbf{test accuracy of $72.3\% \pm 0.9\%$} and a validation accuracy of $83.2\% \pm 1.4\%$.
 
-\noindent\emph{Training.} The loss drops quickly in the first $\sim$50 epochs, then decreases slowly and is still falling at epoch 5000. Its starting value depends strongly on the seed, from 0.77 to 2.95, because one node feature is unnormalised: it ranges from $-538$ to $798$. Validation accuracy reaches $\sim$0.82 by epoch 1000, then creeps up to 0.83--0.85. Training accuracy stays around 0.80, so the model is underfitting rather than overfitting. Validation accuracy is about 10 points above test accuracy for every seed. With 111 validation and 112 test graphs, one graph is worth 0.9 points and the standard error is about 4 points, so this gap is largely noise in the small splits.
+\noindent\emph{Training.} The loss drops quickly in the first $\sim$50 epochs, then decreases slowly and is still falling at epoch 5000. Validation accuracy reaches $\sim$0.82 by epoch 1000, then creeps up to 0.83--0.85. Training accuracy stays around 0.80, so the model is underfitting rather than overfitting.
 
-\noindent\emph{State of the art.} Published results on PROTEINS are around 74--77\%; for example, GIN reports 76.2\% (Xu et al., ICLR 2019), measured with 10-fold cross-validation rather than a single split. We do not beat this. A higher learning rate ($10^{-2}$) and a larger hidden size (64) fit the training data better, but after $\sim$500 epochs they start to overfit, and their test accuracy (71.7--74.1\%) is within noise of the baseline (see Appendix~\ref{app:q16}).
+\noindent\emph{Unnormalized feature.} The starting loss depends strongly on the seed (0.77 to 2.95). The reason is that the continuous node feature ranges from $-538$ to $798$, while the other three features are 0/1. We kept the raw features in the main run because the question specifies the model and data as given. Standardizing this feature with the training-set mean and standard deviation is a one-line change. It lets the model fit much better (training accuracy 0.92 instead of 0.80) and gives our best test accuracy, $75.3\% \pm 3.6\%$. However, validation accuracy then peaks before epoch $\sim$1300 and declines afterwards, so this version needs early stopping (see Appendix~\ref{app:q16}).
+
+\noindent\emph{Validation vs.\ test gap.} Validation accuracy is 11 points above test accuracy. This is not selection bias, because we take the last-epoch model and tuned nothing on the validation set. It is also too large to dismiss as noise: with 111 and 112 graphs, the standard error of the difference is about 5.5 points, so the gap is about 2 standard errors. All three seeds share the same split, so the gap repeating on every seed does not rule out an effect of the split itself. We therefore retrained on four other random splits. There, validation accuracy is 0.67--0.76 instead of 0.85, and the gap ranges from $-6$ to $+10$ points (see Appendix~\ref{app:q16}). So the validation set of our question-12 split is unusually easy. Over the five splits, test accuracy is $71\% \pm 5\%$, which is the more reliable estimate.
+
+\noindent\emph{State of the art.} Published results on PROTEINS are around 74--77\%; for example, GIN reports 76.2\% (Xu et al., ICLR 2019), using 10-fold cross-validation rather than a single split. Our best configuration (standardized feature, 75.3\%) comes close. But on one small split, with a spread of several points between splits, we cannot claim to match or beat it.

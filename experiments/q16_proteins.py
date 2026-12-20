@@ -5,6 +5,13 @@ BCEWithLogitsLoss, 5,000 epochs, one full batch of all training graphs
 (the block-diagonal A_B from Q14), no dropout, no weight decay.
 Other configurations, e.g. for the discussion:
     python experiments/q16_proteins.py --hidden 64 --dropout 0.2 --variant h64_drop
+    python experiments/q16_proteins.py --standardize --variant std
+    python experiments/q16_proteins.py --split-seed 1 --variant split1
+--standardize: z-score the continuous node feature (column 0, range about
+-538..798) with the mean/std of the training nodes; the other three
+features are 0/1 and stay as they are.
+--split-seed: seed of the random permutation in split_dataset (0 = Q12).
+Put both in --variant, since the CSVs have no column for them.
 Results are appended to results/q16_proteins.csv (one row per run) and
 results/q16_proteins_curves.csv (one row per epoch).
 """
@@ -28,6 +35,8 @@ parser.add_argument("--lr", type=float, default=1e-3)
 parser.add_argument("--dropout", type=float, default=0.0)
 parser.add_argument("--weight-decay", type=float, default=0.0)
 parser.add_argument("--variant", default="plain")
+parser.add_argument("--standardize", action="store_true")
+parser.add_argument("--split-seed", type=int, default=0)
 args = parser.parse_args()
 
 # torch.spmm on sparse COO is not reliably supported on MPS, so CUDA or CPU
@@ -35,7 +44,7 @@ device = "cuda" if torch.cuda.is_available() else "cpu"
 print("device:", device)
 
 dataset = TUDataset(root='data/TU', name='PROTEINS', use_node_attr=True)
-train_dataset, valid_dataset, test_dataset = split_dataset(dataset)   # Q12
+train_dataset, valid_dataset, test_dataset = split_dataset(dataset, seed=args.split_seed)  # Q12
 
 # Q14: one block-diagonal batch per split, built once
 splits = {}
@@ -44,6 +53,13 @@ for name, ds in [("train", train_dataset), ("valid", valid_dataset),
     A_B, X, batch, y = prepare_graphs_batch(ds)
     splits[name] = (X.to(device), A_B.to(device), batch.to(device),
                     y.to(device), len(ds))
+if args.standardize:
+    # statistics from the training nodes only, applied to every split
+    X_train = splits["train"][0]
+    mu, sd = X_train[:, 0].mean(), X_train[:, 0].std()
+    for name in splits:
+        splits[name][0][:, 0] = (splits[name][0][:, 0] - mu) / sd
+    print("standardized feature 0: mean %.2f, std %.2f" % (mu, sd))
 X_tr, A_tr, b_tr, y_tr, n_tr = splits["train"]
 
 loss_fn = torch.nn.BCEWithLogitsLoss()

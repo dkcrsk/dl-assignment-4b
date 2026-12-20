@@ -42,7 +42,7 @@
 \subsection{Question 16}
 \label{app:q16}
 
-\noindent\textbf{Results per seed.} The split from question 12 is fixed; only the weight initialisation changes between seeds. One run takes about 2 minutes on a CPU.
+\noindent\textbf{Results per seed.} With the assignment's settings on the question-12 split. Only the weight initialization changes between seeds. One run takes about 2 minutes on a CPU.
 
 \begin{table}[H]
   \centering
@@ -57,12 +57,32 @@
     mean $\pm$ std & $0.832 \pm 0.014$ & $0.723 \pm 0.009$ & $0.847 \pm 0.016$ & $0.729 \pm 0.014$ \\
     \hline
   \end{tabular}
-  \caption{PROTEINS accuracy with the assignment's setting.}
+  \caption{PROTEINS accuracy with the assignment's settings.}
 \end{table}
 
-\noindent Choosing the checkpoint with the best validation accuracy gives almost the same test accuracy as the final model (72.9\% vs.\ 72.3\%). Validation loss is lowest near the end of training for seeds 0 and 2; for seed 1 it rises only slightly after epoch $\sim$2600 (from 0.400 to 0.407).
+\noindent\textbf{Other splits.} To check whether the validation--test gap comes from the split, we repeated the assignment's run (model seed 0) on four other random 80/10/10 splits, using \texttt{torch.random.manual\_seed(k)} for $k = 1, \ldots, 4$ in place of seed 0.
 
-\noindent\textbf{Trying to beat the baseline.} We changed one setting at a time and kept the same 3 seeds and 5000 epochs.
+\begin{table}[H]
+  \centering
+  \begin{tabular}{l c c c}
+    \hline
+    Split seed & Final val & Final test & Val $-$ test \\
+    \hline
+    0 (question 12) & 0.847 & 0.714 & $+0.133$ \\
+    1 & 0.667 & 0.705 & $-0.039$ \\
+    2 & 0.730 & 0.786 & $-0.056$ \\
+    3 & 0.721 & 0.696 & $+0.024$ \\
+    4 & 0.757 & 0.661 & $+0.096$ \\
+    \hline
+    mean $\pm$ std & $0.744 \pm 0.066$ & $0.712 \pm 0.046$ & $+0.032 \pm 0.082$ \\
+    \hline
+  \end{tabular}
+  \caption{The assignment's run on five different splits (model seed 0).}
+\end{table}
+
+\noindent The question-12 split has by far the highest validation accuracy, and on the other splits the gap has no consistent sign. On split 1, the final validation accuracy (0.667) is even below 70\%, while test accuracy is 0.705. Differences of 5--10 points between splits are normal for sets of about 110 graphs.
+
+\noindent\textbf{Other configurations.} On the question-12 split we changed one setting at a time, keeping 3 seeds and 5000 epochs. For ``standardized feature'', the continuous node feature is z-scored with the training mean (7.85) and standard deviation (6.86); the other features stay 0/1.
 
 \begin{table}[H]
   \centering
@@ -75,17 +95,18 @@
     assignment ($10^{-3}$, $h{=}32$) & 0.801 & 0.438 & $0.832 \pm 0.014$ & $0.723 \pm 0.009$ & $0.729 \pm 0.014$ \\
     lr $10^{-2}$ & 0.827 & 0.383 & $0.811 \pm 0.016$ & $0.741 \pm 0.018$ & $0.738 \pm 0.014$ \\
     $h{=}64$ (4417 params) & 0.841 & 0.381 & $0.799 \pm 0.023$ & $0.717 \pm 0.026$ & $0.735 \pm 0.014$ \\
+    standardized feature & 0.915 & 0.209 & $0.778 \pm 0.060$ & $0.753 \pm 0.036$ & $0.744 \pm 0.010$ \\
     \hline
   \end{tabular}
-  \caption{Variants (mean over 3 seeds, $\pm$ std).}
+  \caption{Configurations on the question-12 split (mean over 3 seeds, $\pm$ std).}
 \end{table}
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{q16_variants.pdf}
-  \caption{Training loss and validation accuracy of the three variants (mean over 3 seeds; band = min--max).}
+  \caption{Training loss and validation accuracy of the four configurations (mean over 3 seeds; band = min--max).}
 \end{figure}
 
-\noindent Both changes fit the training data better: the training loss reaches 0.38 instead of 0.44, and training accuracy 0.83--0.84. Validation accuracy also peaks after about 500 epochs instead of several thousand. After the peak, though, validation accuracy slowly declines to about 0.80 while the training loss keeps falling. This is mild overfitting, most visible for $h{=}64$. On the test set the differences are within noise.
+\noindent A higher learning rate and a larger hidden size fit the training data somewhat better (training loss 0.38 instead of 0.44). Their validation accuracy peaks after about 500 epochs, then slowly declines to about 0.80: mild overfitting. Standardizing the feature has a much larger effect. The training loss falls to 0.21 and training accuracy rises to 0.92, so the raw feature was the main obstacle to fitting the training data. Validation accuracy peaks at 0.83--0.85 between epochs 400 and 1300, then falls, to 0.74 for two of the seeds. Test accuracy is the highest of all configurations, but it varies most between seeds. With early stopping on validation accuracy, it is $0.744 \pm 0.010$.
 
-\noindent The limits seem to be the small dataset, the unnormalised node features and the simple architecture, not how well the model fits the training data. Next we would standardise the continuous node feature, add dropout or weight decay with early stopping, try more layers or combined mean/max/sum pooling, and evaluate with 10-fold cross-validation.
+\noindent Next we would combine the standardized feature with early stopping and dropout or weight decay, try more GCN layers or combined mean/max/sum pooling, and evaluate with 10-fold cross-validation, the protocol used in the literature.
