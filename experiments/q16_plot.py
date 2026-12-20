@@ -2,9 +2,10 @@
 
 Reads results/q16_proteins_curves.csv; for every variant draws the mean over
 seeds (line) and min-max over seeds (band). Saves
-figures/q16_proteins_curves.{png,pdf}.
+<out>.png and <out>.pdf (default figures/q16_proteins_curves).
     python experiments/q16_plot.py                     # all variants
     python experiments/q16_plot.py --variants plain    # only some
+    python experiments/q16_plot.py --out figures/q16_variants
 """
 import sys; sys.path.append(".")
 import argparse
@@ -17,6 +18,7 @@ import pandas as pd
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--variants", nargs="+", default=None)
+parser.add_argument("--out", default="figures/q16_proteins_curves")
 args = parser.parse_args()
 
 df = pd.read_csv("results/q16_proteins_curves.csv")
@@ -44,7 +46,7 @@ for ax in (ax_loss, ax_acc):
 ax_acc.legend(fontsize=8, loc="lower right")
 fig.tight_layout()
 
-os.makedirs("figures", exist_ok=True)
+os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
 for ext in ("png", "pdf"):
-    fig.savefig("figures/q16_proteins_curves." + ext, dpi=200)
-print("saved figures/q16_proteins_curves.png/.pdf")
+    fig.savefig(args.out + "." + ext, dpi=200)
+print("saved %s.png/.pdf" % args.out)

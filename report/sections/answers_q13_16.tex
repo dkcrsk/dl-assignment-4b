@@ -1,0 +1,83 @@
+\paragraph{question 13} We reuse our functions from questions 3 and 5 unchanged:
+
+\begin{minted}[fontsize=\small]{python}
+def get_a_norm(graph):
+    A, _ = adjacency_and_degree(graph.edge_index.numpy(),
+                                graph.num_nodes)    # Q3
+    return normalize_adjacency(A)                   # Q5
+\end{minted}
+
+\noindent Passing \texttt{num\_nodes} fixes the shape, so a node without edges still gets a row, holding only its self-loop. For \texttt{train\_dataset[0]} (31 nodes, 122 \texttt{edge\_index} columns) this returns a $31 \times 31$ \texttt{float32} \texttt{scipy.sparse.coo\_matrix} with $122 + 31 = 153$ non-zeros (see Appendix~\ref{app:q13}).
+
+\paragraph{question 14}
+
+\begin{minted}[fontsize=\small]{python}
+def prepare_graphs_batch(dataset):
+    adj_matrices, feature_matrices = [], []
+    batch_indices, labels = [], []
+    for i, graph in enumerate(dataset):
+        n = graph.num_nodes
+        adj_matrices.append(get_a_norm(graph))      # Q13
+        feature_matrices.append(graph.x)
+        batch_indices.append(torch.full((n,), i, dtype=torch.long))
+        labels.append(graph.y.float())
+    A_B = sp.block_diag(adj_matrices, format='coo')
+    A_B = to_torch_sparse(A_B)                      # Q6
+    X = torch.cat(feature_matrices, dim=0)
+    batch = torch.cat(batch_indices, dim=0)
+    y = torch.cat(labels, dim=0)
+    return A_B, X, batch, y
+\end{minted}
+
+\noindent For the first three training graphs (31, 70 and 24 nodes) this gives $\hat A_B$ of shape $125 \times 125$, $X$ of shape $125 \times 4$, \texttt{batch} $= [0]\times 31, [1]\times 70, [2]\times 24$ and labels $[0, 0, 1]$. For the whole training set, $\hat A_B$ is $34240 \times 34240$ (see Appendix~\ref{app:q14}).
+
+\paragraph{question 15} (The first of the two questions numbered 16 in the assignment.)
+
+\begin{minted}[fontsize=\small]{python}
+class GraphClassifier(nn.Module):
+    def __init__(self, in_features, hidden, num_classes):
+        super().__init__()
+        self.gcn = GCN(in_features, hidden, hidden)   # Q8
+        self.linear = nn.Linear(hidden, num_classes)
+
+    def forward(self, X, A_B, batch):
+        H = torch.relu(self.gcn(X, A_B))              # (N, h)
+        pooled = scatter(H, batch, dim=0,
+                         reduce='max')                # (B, h)
+        return self.linear(pooled).squeeze(-1)        # (B,)
+\end{minted}
+
+\noindent We use one output unit with \texttt{BCEWithLogitsLoss}. \texttt{squeeze(-1)} keeps the output 1D even for a batch of a single graph. We checked that a batched forward pass gives the same logits as running each graph on its own (see Appendix~\ref{app:q15}).
+
+\paragraph{question 16}
+
+\begin{minted}[fontsize=\small]{python}
+model = GraphClassifier(4, 32, 1)
+opt = torch.optim.Adam(model.parameters(), lr=1e-3)
+loss_fn = torch.nn.BCEWithLogitsLoss()
+A_tr, X_tr, b_tr, y_tr = prepare_graphs_batch(train_dataset)
+A_va, X_va, b_va, y_va = prepare_graphs_batch(valid_dataset)
+
+for epoch in range(5000):
+    model.train()                    # one step on all 890 graphs
+    loss = loss_fn(model(X_tr, A_tr, b_tr), y_tr)
+    opt.zero_grad(); loss.backward(); opt.step()
+
+    model.eval()
+    with torch.no_grad():            # logit > 0 <=> sigmoid > 0.5
+        pred = (model(X_va, A_va, b_va) > 0).float()
+        val_acc = (pred == y_va).float().mean()
+\end{minted}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{q16_proteins_curves.pdf}
+  \caption{Training loss and validation accuracy (mean over 3 seeds; band = min--max). Dashed line: 70\%.}
+  \label{fig:q16}
+\end{figure}
+
+\noindent Over 3 seeds, the final model reaches a \textbf{test accuracy of $72.3\% \pm 0.9\%$} and a validation accuracy of $83.2\% \pm 1.4\%$. Per-seed results are in Appendix~\ref{app:q16}.
+
+\noindent\emph{Training.} The loss drops quickly in the first $\sim$50 epochs, then decreases slowly and is still falling at epoch 5000. Its starting value depends strongly on the seed, from 0.77 to 2.95, because one node feature is unnormalised: it ranges from $-538$ to $798$. Validation accuracy reaches $\sim$0.82 by epoch 1000, then creeps up to 0.83--0.85. Training accuracy stays around 0.80, so the model is underfitting rather than overfitting. Validation accuracy is about 10 points above test accuracy for every seed. With 111 validation and 112 test graphs, one graph is worth 0.9 points and the standard error is about 4 points, so this gap is largely noise in the small splits.
+
+\noindent\emph{State of the art.} Published results on PROTEINS are around 74--77\%; for example, GIN reports 76.2\% (Xu et al., ICLR 2019), measured with 10-fold cross-validation rather than a single split. We do not beat this. A higher learning rate ($10^{-2}$) and a larger hidden size (64) fit the training data better, but after $\sim$500 epochs they start to overfit, and their test accuracy (71.7--74.1\%) is within noise of the baseline (see Appendix~\ref{app:q16}).
